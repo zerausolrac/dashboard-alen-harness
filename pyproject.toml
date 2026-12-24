@@ -1,0 +1,23 @@
+[project]
+name = "alen-analytics-hub"
+version = "0.1.0"
+description = "AlEn Analytics Hub — API, RBAC, and data platform (specs/SPEC.md)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "pydantic>=2.7",
+  "google-cloud-bigquery>=3.25",
+  "google-cloud-storage>=2.17",
+  "google-auth>=2.30",
+  "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "pyyaml>=6"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+markers = ["bigquery: requires live BigQuery connection (GCP_PROJECT_ID); skipped by default"]
+addopts = "-m 'not bigquery'"

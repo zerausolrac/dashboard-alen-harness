@@ -1,0 +1,8 @@
+-- DR-1 · /api/v1/sales/daily · comparable period total (yoy_growth)
+SELECT SUM(venta_neta_mxn) AS venta_neta_mxn
+FROM `alen_analytics_mart.vw_venta_diaria_b2b_b2c`
+WHERE vkorg IN UNNEST(@vkorgs)
+  AND fecha BETWEEN @start_date AND @end_date
+  AND (@canal IS NULL OR canal_distribucion = @canal)
+  AND (@marca IS NULL OR marca = @marca)
+  AND (@region IS NULL OR region = @region)

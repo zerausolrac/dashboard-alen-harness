@@ -1,0 +1,142 @@
+---
+# SAP → BigQuery Ontology for Grupo AlEn.
+# Column authority (CLAUDE.md §2). Aligned with specs/SPEC.md §4–§6 and §11 amendments.
+# Revision 2026-12-16: SPEC naming conventions (A1 in specs/ARCHITECTURE_PLAN.md).
+domain: grupo_alen_sap_analytics
+warehouse: bigquery
+horizon: [2025, 2026, 2027]
+cutoff_real: "2026-12-16"          # REAL <= cutoff < SIMULADO_PLAN
+datasets:
+  raw: alen_sap_raw
+  mart: alen_analytics_mart
+  ml: alen_ml_models
+  security: alen_app_security
+
+enums:
+  canal_distribucion: [B2C, B2B]
+  linea_negocio: [CONSUMO_B2C, INDUSTRIAL_B2B]
+  unidad_medida: [CJ, TON]
+  tipo_registro: [REAL, SIMULADO_PLAN]
+  tipo_centro: [PLANTA_PRODUCCION, CEDIS]
+  region: [Norte, Occidente, Centro, Sureste, Exportación]
+  estatus_entrega: [ENTREGADO_A_TIEMPO, ENTREGADO_RETRASO, EN_RUTA, INCIDENCIA]
+  estatus_abasto: [CRITICO_QUIEBRE, BAJO_REORDEN, OPTIMO, SOBRESTOCK]
+  riesgo: [ALTO, MEDIO, BAJO]
+  rol: [Owner, Admin, Analyst, Viewer]
+  vkorg:
+    "1000": {canal_distribucion: B2C, descripcion: México Consumo}
+    "2000": {canal_distribucion: B2B, descripcion: México Industrial}
+    "3000": {canal_distribucion: B2C, descripcion: Exportación USA / Centroamérica}
+  marca:
+    CONSUMO_B2C: [Cloralex, Pinol, Flash, Sultán, Cloraluz, Microdyn, Ensueño, Citrex, Blancatel]
+    EXPORTACION_B2C: [Pinalen, Cloralen, Lemi Shine, Xtra-Pine]
+    INDUSTRIAL_B2B: [Químicos, Resinas]
+
+entities:
+  # ---------------------------------------------------------------- RAW (SAP)
+  MARA:
+    table: alen_sap_raw.sap_mara_productos
+    description: SAP Material Master (MARA / MAKT)
+    primary_key: matnr
+    columns: [matnr, maktx, marca, linea_negocio, categoria, unidad_medida, precio_lista_mxn, costo_estandar_mxn]
+  T001W:
+    table: alen_sap_raw.sap_t001w_fabricas_cedis
+    description: Manufacturing plants and distribution centers (CEDIS)
+    primary_key: werks
+    columns: [werks, nombre_centro, tipo_centro, region, capacidad_diaria_ton, latitud, longitud]
+  KNA1:
+    table: alen_sap_raw.sap_kna1_clientes
+    description: Customer Master (KNA1 / KNVV)
+    primary_key: kunnr
+    columns: [kunnr, name1, canal_distribucion, subcanal, region, ciudad, ruta_asignada, limite_credito_mxn, fecha_alta]
+  MARD:
+    table: alen_sap_raw.sap_mard_abastecimiento
+    description: Inventory by plant/DC (daily snapshot)
+    keys: [fecha_corte, werks, matnr]
+    partition_field: fecha_corte
+    cluster_fields: [werks, matnr]
+    columns: [fecha_corte, werks, matnr, stock_libre_utilizacion, stock_en_transito, punto_reorden, lead_time_dias]
+  VBAK_VBAP:
+    table: alen_sap_raw.sap_vbak_vbap_ventas
+    description: Sales order headers and line items (2025-2027)
+    keys: [vbeln, posnr]
+    partition_field: erdat
+    cluster_fields: [vkorg, kunnr, matnr]
+    columns: [vbeln, posnr, erdat, vkorg, kunnr, werks, matnr, cantidad, importe_neto_mxn, descuento_mxn, tipo_registro]
+  LIKP_VTTK:
+    table: alen_sap_raw.sap_likp_rutas_distribucion
+    description: Deliveries, transportation, and distribution routes
+    keys: [tknum, vbeln]
+    partition_field: fecha_salida
+    cluster_fields: [canal, ruta_id]
+    columns: [tknum, vbeln, fecha_salida, fecha_entrega_estimada, fecha_entrega_real, ruta_id, werks_origen, kunnr_destino, canal, estatus_entrega, costo_flete_mxn, ocupacion_vehiculo_pct]
+  CAT_CIUDADES_GEO:
+    table: alen_sap_raw.cat_ciudades_geo
+    description: Geographic coordinate catalog for KNA1.ciudad (SPEC §12 E8). Non-SAP table.
+    primary_key: ciudad
+    columns: [ciudad, region, pais, latitud, longitud]
+
+  # ---------------------------------------------------------------- MART
+  VW_VENTA_DIARIA:
+    table: alen_analytics_mart.vw_venta_diaria_b2b_b2c
+    dimensions: [fecha, anio, mes, canal_distribucion, vkorg, marca, linea_negocio, unidad_medida, region, tipo_registro]
+    metrics: [venta_neta_mxn, volumen_total, margen_bruto_mxn, pedidos_unicos, ticket_promedio_mxn]
+  VW_CROSS_SELL:
+    table: alen_analytics_mart.vw_cross_sell_afinidad
+    dimensions: [vkorg, canal_distribucion, producto_a, producto_a_desc, marca_a, producto_b, producto_b_desc, marca_b]
+    metrics: [frecuencia_conjunta, soporte_pct, confianza_pct, lift]
+    rules: ["lift > 1.2", "tipo_registro = REAL only"]
+  VW_ABASTECIMIENTO:
+    table: alen_analytics_mart.vw_abastecimiento_inventario
+    dimensions: [fecha_corte, werks, nombre_centro, tipo_centro, region, vkorg, canal_distribucion, matnr, maktx, marca, linea_negocio, unidad_medida]
+    metrics: [stock_libre_utilizacion, stock_en_transito, punto_reorden, lead_time_dias, venta_diaria_promedio, dias_inventario_disponible, estatus_abasto, deficit_estimado]
+  VW_RUTAS:
+    table: alen_analytics_mart.vw_desempeno_rutas
+    dimensions: [mes, ruta_id, canal, werks_origen, region, vkorg]
+    metrics: [total_embarques, embarques_cerrados, embarques_a_tiempo, otif_pct, costo_promedio_flete, costo_total_flete_mxn, ocupacion_promedio_pct, incidencias_count]
+    notes: "otif_pct = on-time / closed (ENTREGADO_* + INCIDENCIA). The source does not record delivered quantity, so In-Full is approximated."
+  VW_ENTREGAS_GEO:
+    table: alen_analytics_mart.vw_entregas_geo
+    description: Deliveries by origin plant and destination city, with geographic coordinates (SPEC §12 E8).
+    dimensions: [mes, werks_origen, nombre_centro, tipo_centro, region, latitud_origen, longitud_origen, ciudad, region_destino, pais, latitud_destino, longitud_destino, canal, vkorg]
+    metrics: [total_embarques, embarques_cerrados, embarques_a_tiempo, en_ruta, incidencias_count, costo_total_flete_mxn]
+    notes: "region = origin plant region (same as VW_RUTAS). OTIF is calculated in the API as embarques_a_tiempo / embarques_cerrados."
+
+  # ---------------------------------------------------------------- ML
+  MODEL_DEMANDA:
+    model: alen_ml_models.modelo_pronostico_demanda_arima
+    type: ARIMA_PLUS
+    series_id: [vkorg, canal_distribucion, marca]
+    train_window: ["2025-01-01", "2026-12-16"]
+    horizon_days: 380
+  VW_PREDICCION_DEMANDA:
+    table: alen_ml_models.vw_prediccion_demanda_2027
+    columns: [vkorg, canal_distribucion, marca, fecha, forecast_value, prediction_interval_lower_bound, prediction_interval_upper_bound, confidence_level]
+  VW_FEATURES_CLIENTE:
+    table: alen_ml_models.vw_features_cliente
+    columns: [fecha_corte, kunnr, vkorg, canal_distribucion, subcanal, region, dias_ultima_compra, frecuencia_trimestral, valor_monetario_trimestral_mxn, diversidad_marcas]
+  MODEL_MARKETING:
+    model: alen_ml_models.modelo_marketing_propension_xgb
+    type: BOOSTED_TREE_CLASSIFIER
+    label: recompra_90d
+  VW_MARKETING_AI:
+    table: alen_ml_models.vw_marketing_ai_recomendaciones
+    columns: [kunnr, name1, vkorg, canal_distribucion, subcanal, region, dias_ultima_compra, frecuencia_trimestral, valor_monetario_trimestral_mxn, diversidad_marcas, prob_recompra, churn_risk_score, riesgo, next_best_brand, propension_compra_cruzada, origen_recomendacion]
+
+  # ---------------------------------------------------------------- SECURITY
+  TENANTS:
+    table: alen_app_security.tenants
+    columns: [vkorg, descripcion, canal_distribucion]
+  USUARIOS:
+    table: alen_app_security.usuarios
+    columns: [email, rol, activo, creado_en]
+  USUARIO_VKORG:
+    table: alen_app_security.usuario_vkorg
+    columns: [email, vkorg]
+  AUDITORIA:
+    table: alen_app_security.auditoria_accesos
+    partition_field: ts
+    columns: [ts, email, rol, metodo, endpoint, permiso, vkorgs, resultado, status_code]
+  EXPORT_JOBS:
+    table: alen_app_security.export_jobs
+    columns: [job_id, email, vista, filtros_json, formato, status, row_count, bq_job_id, gcs_uri, creado_en, actualizado_en]

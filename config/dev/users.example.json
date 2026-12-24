@@ -1,0 +1,4 @@
+[
+  {"email": "owner@grupoalen.example", "rol": "Owner", "vkorgs": []},
+  {"email": "viewer.b2c@grupoalen.example", "rol": "Viewer", "vkorgs": ["1000"]}
+]

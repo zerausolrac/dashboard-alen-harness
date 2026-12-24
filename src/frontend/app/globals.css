@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+/* Tokens: identidad corporativa verde/azul de Grupo AlEn (chrome) + paleta de datos validada
+   con dataviz/validate_palette.js (B2C/B2B pasan CVD y visión normal en claro y oscuro). */
+:root {
+  color-scheme: light;
+  --page: #f6f8f7;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #5f6368;
+  --border: rgba(11, 11, 11, 0.1);
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --brand-green: #00733a;
+  --brand-blue: #0b4f9c;
+  --brand-green-wash: #e6f2ec;
+  /* series categóricas (orden fijo: slot 1 = B2C, slot 2 = B2B) */
+  --series-b2c: #257de0;
+  --series-b2b: #f47230;
+  --series-band: rgba(37, 125, 224, 0.16);
+  /* estado (reservados; siempre con ícono + etiqueta) */
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --delta-up: #006c10;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --border: rgba(255, 255, 255, 0.1);
+    --grid: #303030;
+    --axis: #474747;
+    --brand-green: #3fbf7a;
+    --brand-blue: #6aabf1;
+    --brand-green-wash: #12271c;
+    --series-b2c: #338ced;
+    --series-b2b: #e76624;
+    --series-band: rgba(51, 140, 237, 0.22);
+    --delta-up: #53c556;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface-1);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-line: var(--border);
+  --color-brand: var(--brand-green);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-wash: var(--brand-green-wash);
+  --color-critical: var(--status-critical);
+  --color-warning: var(--status-warning);
+  --color-good: var(--status-good);
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body {
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Tablas: separación mínima entre columnas para que los encabezados no se peguen. */
+table th, table td { padding-left: 0.5rem; padding-right: 0.5rem; }
+table th:first-child, table td:first-child { padding-left: 0; }
+table th:last-child, table td:last-child { padding-right: 0; }
