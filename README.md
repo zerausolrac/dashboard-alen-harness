@@ -176,16 +176,6 @@ This repository is prepared as a clean initial template:
 - Environment variables and local secrets (`.env.local`, `config/dev/*.local.json`) are excluded via `.gitignore`.
 - Baseline alignment passes cleanly.
 
-To publish to your remote GitHub repository:
-
-```bash
-git init
-git add .
-git commit -m "feat: initial commit of TeamPulse Analytics harness workspace"
-git branch -M main
-git remote add origin <your-github-repo-url>
-git push -u origin main
-```
 
 ---
 
